@@ -1,0 +1,38 @@
+name: Drift Monitoring
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  drift-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r monitoring/requirements.txt
+
+      - name: Run drift check
+        env:
+          MONITORING_POSTGRES_DSN: ${{ secrets.POSTGRES_DSN }}
+          MONITORING_GITHUB_TOKEN: ${{ secrets.RETRAIN_DISPATCH_TOKEN }}
+          MONITORING_GITHUB_REPO: ${{ github.repository }}
+        run: |
+          python monitoring/jobs/drift_check.py \
+            --model-name sample_model \
+            --reference-path datasets/sample.csv \
+            --lookback-hours 24
+
+      - name: Upload drift report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drift-report
+          path: monitoring/reports/*.html
